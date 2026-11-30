@@ -1,6 +1,6 @@
 # Lost in Transcription: the atlas
 
-A static site that maps speech recognition word error rate across India's districts. It reads JSON written by `atlas-eval` in the [backend repository](https://github.com/KurianJose7586/ost-in-translation-backend).
+A static site that maps speech recognition word error rate across India's districts. It reads JSON written by `atlas-eval` in the [backend repository](https://github.com/KurianJose7586/lost-in-transcription-backend).
 
 There's no build step and no dependencies. Serve the folder and open it:
 

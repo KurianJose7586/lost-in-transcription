@@ -23,7 +23,7 @@
 <template id="methodology">
 <article class="prose">
   <h1>Methodology</h1>
-  <p>This page is a draft. Sections marked <em>to do</em> are filled in when the test sets are frozen. Every number here is rebuilt from saved model transcripts by the code in the <a href="https://github.com/KurianJose7586/ost-in-translation-backend">backend repository</a>, where the first round's transcripts are published in <code>results/m0/</code>.</p>
+  <p>This page is a draft. Sections marked <em>to do</em> are filled in when the test sets are frozen. Every number here is rebuilt from saved model transcripts by the code in the <a href="https://github.com/KurianJose7586/lost-in-transcription-backend">backend repository</a>, where the first round's transcripts are published in <code>results/m0/</code>.</p>
 
   <h2>Data</h2>
   <p>Test clips come from the transcribed part of <a href="https://vaani.iisc.ac.in">Vaani</a>, which records where each speaker lives. The first round covers ten Hindi-speaking districts in seven states: 1,511 clips from 793 speakers, about 150 per district. No speaker gives more than 8 clips, and no speaker appears in two districts. Speaker IDs are hashed before anything is published, because some of Vaani's contain parts of names. The first round's clip list is <code>data/manifests/m0.jsonl</code> in the backend repository (SHA-256 <code style="word-break: break-all">555232c27bb717e63e01b2b53e9e3b4977aabfeee063f7032dbfdfa15ae56ba5</code>).</p>
@@ -39,7 +39,7 @@
     <li>Devanagari digits become ASCII digits; punctuation and symbols are removed; Latin script is lowercased.</li>
     <li>Vaani's annotations are removed: noise and pause tags, non-speech events such as [breathing], and the spelling Vaani adds in braces after a dialect or English word. Words spoken inside a noise tag are kept.</li>
   </ul>
-  <p>The full rules and their test cases are in the <a href="https://github.com/KurianJose7586/ost-in-translation-backend">backend repository</a>. Two differences still count as errors: numbers a model writes in digits where Vaani writes words, and English words a model writes in Latin script where Vaani writes Devanagari. In the first round they made up under 3% of Whisper's errors and none of the other models'.</p>
+  <p>The full rules and their test cases are in the <a href="https://github.com/KurianJose7586/lost-in-transcription-backend">backend repository</a>. Two differences still count as errors: numbers a model writes in digits where Vaani writes words, and English words a model writes in Latin script where Vaani writes Devanagari. In the first round they made up under 3% of Whisper's errors and none of the other models'.</p>
 
   <h2>Scoring</h2>
   <p>A district's word error rate (WER) is all word errors (substitutions, deletions and insertions) divided by all reference words in that district. The 95% interval comes from a bootstrap that resamples speakers 1,000 times, because clips from one speaker aren't independent.</p>
