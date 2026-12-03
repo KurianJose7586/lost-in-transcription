@@ -2,7 +2,7 @@
 const load = (url, as) => fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r[as](); });
 let data, svgText;
 try {
-  [data, svgText] = await Promise.all([load("data/baseline.json", "json"), load("map.svg", "text")]);
+  [data, svgText] = await Promise.all([load("data/m1.json", "json"), load("map.svg", "text")]);
 } catch (e) {
   const p = document.createElement("p");
   p.textContent = "The atlas data couldn't be loaded. Check your connection and reload the page.";
@@ -11,9 +11,14 @@ try {
 }
 const byId = new Map(data.districts.map((d) => [d.id, d]));
 // A district may cover several 2011 polygons (`map`); by default its id is the polygon id.
-const byPolygon = new Map(data.districts.flatMap((d) => (d.map ?? [d.id]).map((p) => [p, d])));
+// A district created since 2011 shares its parent's polygon, so a polygon holds a list.
+const byPolygon = new Map();
+for (const d of data.districts) for (const p of d.map ?? [d.id]) byPolygon.set(p, [...(byPolygon.get(p) ?? []), d]);
 // Display names for the runners' model ids; an id missing here is shown as it is.
-const NAMES = { "whisper-large-v3": "Whisper large-v3", "omniASR_LLM_3B_v2": "Omnilingual ASR 3B", "indicconformer-rnnt": "IndicConformer 600M" };
+const NAMES = {
+  "whisper-large-v3": "Whisper large-v3", "indicconformer-rnnt": "IndicConformer 600M",
+  "omniASR_LLM_3B_v2": "Omnilingual ASR 3B", "omniASR_LLM_3B_v2-float16": "Omnilingual ASR 3B",
+};
 const label = (m) => NAMES[m] ?? m;
 const pick = (list, wanted) => (list.includes(wanted) ? wanted : list[0]);
 let model = pick(data.models, "whisper-large-v3");
@@ -25,7 +30,7 @@ const HATCH = `<defs><pattern id="hatch" width="4" height="4" patternUnits="user
 const pct = (x) => `${Math.round(x * 100)}%`;
 const interval = (r) => `${pct(r.ci[0])}–${pct(r.ci[1])}`;
 const loose = (r) => (r.wer_lenient == null ? "–" : pct(r.wer_lenient));
-const bin = (r) => Math.min(6, Math.floor(r.wer_pooled * 20)); // 5-point bins, 30% and up in one
+const bin = (x) => Math.min(6, Math.floor(x * 20)); // 5-point bins, 30% and up in one
 
 // Data strings always become text nodes, never HTML.
 function h(tag, attrs = {}, ...kids) {
@@ -53,6 +58,7 @@ function mapView() {
   modelSelect.value = model;
   langSelect.value = lang;
   const result = (d) => d?.results[lang]?.[model];
+  const here = (p) => (byPolygon.get(p.id) ?? []).filter(result); // districts with a result on this polygon
   const title = h("h1");
   const wrap = h("div", { class: "map" });
   wrap.innerHTML = svgText; // our own static file, not data
@@ -68,14 +74,14 @@ function mapView() {
   function paint() {
     title.textContent = `${label(model)}: word error rate by district, ${lang}`;
     for (const p of svg.querySelectorAll("path")) {
-      const d = byPolygon.get(p.id);
-      const r = result(d);
+      const ds = here(p);
       for (const a of ["class", "tabindex", "role", "aria-label"]) p.removeAttribute(a);
-      if (!r) continue;
-      p.setAttribute("class", r.status ? "unsupported" : `b${bin(r)}`);
+      if (!ds.length) continue;
+      const rs = ds.map(result); // one language, so the districts share a status
+      p.setAttribute("class", rs[0].status ? "unsupported" : `b${bin(rs.reduce((s, r) => s + r.wer_pooled, 0) / rs.length)}`);
       p.setAttribute("tabindex", "0");
       p.setAttribute("role", "link");
-      p.setAttribute("aria-label", `${d.name}, ${d.state}: ${r.status ? "not supported" : `${pct(r.wer)} word error rate`}`);
+      p.setAttribute("aria-label", ds.map((d, i) => `${d.name}, ${d.state}: ${rs[i].status ? "not supported" : `${pct(rs[i].wer)} word error rate`}`).join("; "));
     }
     const ds = data.districts.filter(result);
     ds.sort((a, b) => (result(b).wer ?? -1) - (result(a).wer ?? -1));
@@ -89,20 +95,20 @@ function mapView() {
   }
 
   function show(p, x, y) {
-    const d = byPolygon.get(p.id);
-    const r = result(d);
-    tip.replaceChildren(
-      h("strong", {}, r.status ? "Not supported" : `${pct(r.wer)} WER`),
-      h("span", {}, `${d.name}, ${d.state}`),
-      ...(r.status ? [] : [h("span", {}, `${interval(r)} · ${r.clips} clips`)]),
-    );
+    tip.replaceChildren(...here(p).map((d) => {
+      const r = result(d);
+      return h("div", {},
+        h("strong", {}, r.status ? "Not supported" : `${pct(r.wer)} WER`),
+        h("span", {}, `${d.name}, ${d.state}`),
+        r.status ? null : h("span", {}, `${interval(r)} · ${r.clips} clips`));
+    }));
     tip.hidden = false;
     const box = wrap.getBoundingClientRect();
     tip.style.left = `${Math.min(x - box.left + 12, box.width - tip.offsetWidth - 8)}px`;
     tip.style.top = `${Math.max(8, y - box.top - tip.offsetHeight - 12)}px`;
   }
   const hide = () => (tip.hidden = true);
-  const open = (p) => (location.hash = `#/district/${byPolygon.get(p.id).id}`);
+  const open = (p) => (location.hash = `#/district/${here(p)[0].id}`);
 
   svg.addEventListener("pointermove", (e) => {
     const p = e.target.closest("path[tabindex]");

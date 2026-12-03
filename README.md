@@ -13,7 +13,8 @@ python -m http.server 8000
 | `index.html` | Page shell and the methodology page |
 | `app.js` | Map, language and model switchers, tooltip, table, district pages. Model display names are in `NAMES` |
 | `style.css` | Light and dark themes; the sequential colour ramp |
-| `data/baseline.json` | One evaluation round (format version 2, results per language and model), copied from `atlas-eval` output. Now round M0: ten Hindi districts, three models |
+| `data/m1.json` | The round the site shows (format version 2, results per language and model), copied from `atlas-eval` output: M1 Hindi, 93 districts, three models |
+| `data/baseline.json` | Round M0: ten Hindi districts. No longer shown; the backend compares against it |
 | `map.svg` | District boundaries, projected and simplified (see below) |
 
 ## District boundaries

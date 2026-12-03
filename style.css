@@ -91,11 +91,12 @@ select { font: inherit; padding: 4px 8px; }
 
 .tip {
   position: absolute; pointer-events: none; z-index: 1;
-  display: grid; gap: 2px; padding: 8px 10px; max-width: 220px;
+  display: grid; gap: 8px; padding: 8px 10px; max-width: 220px;
   background: var(--surface); color: var(--ink-2); font-size: 0.875rem;
   border-radius: 6px; box-shadow: 0 0 0 1px var(--line), 0 4px 12px rgb(0 0 0 / 0.12);
 }
 .tip[hidden] { display: none; }
+.tip > div { display: grid; gap: 2px; } /* one per district on the polygon */
 .tip strong { color: var(--ink); font-size: 1rem; }
 
 .table-wrap { overflow-x: auto; margin-top: 24px; }
