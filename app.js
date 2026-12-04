@@ -30,7 +30,6 @@ const HATCH = `<defs><pattern id="hatch" width="4" height="4" patternUnits="user
 const pct = (x) => `${Math.round(x * 100)}%`;
 const interval = (r) => `${pct(r.ci[0])}–${pct(r.ci[1])}`;
 const loose = (r) => (r.wer_lenient == null ? "–" : pct(r.wer_lenient));
-const bin = (x) => Math.min(6, Math.floor(x * 20)); // 5-point bins, 30% and up in one
 
 // Data strings always become text nodes, never HTML.
 function h(tag, attrs = {}, ...kids) {
@@ -70,9 +69,21 @@ function mapView() {
   const tip = h("div", { class: "tip", role: "tooltip", hidden: "" });
   wrap.append(tip);
   const tbody = h("tbody");
+  const legend = h("ul", { class: "legend", "aria-label": "Legend" });
 
   function paint() {
     title.textContent = `${label(model)}: word error rate by district, ${lang}`;
+    // Error rates don't compare across languages, so each language gets its own scale: seven
+    // 5-point bins from its lowest district under any model, the last open-ended. Switching
+    // models keeps the scale, so models stay comparable within a language.
+    const scored = data.districts.flatMap((d) => Object.values(d.results[lang] ?? {})).filter((r) => !r.status);
+    const low = scored.length ? Math.floor(Math.min(...scored.map((r) => r.wer_pooled)) * 20) : 0; // in 5-point steps
+    const bin = (x) => Math.min(6, Math.floor(x * 20) - low);
+    legend.replaceChildren(
+      ...[0, 1, 2, 3, 4, 5, 6].map((i) => h("li", {}, h("span", { class: `sw b${i}` }), i < 6 ? `${(low + i) * 5}–${(low + i + 1) * 5}%` : `${(low + 6) * 5}% or more`)),
+      h("li", {}, h("span", { class: "sw unsupported" }), "Not supported"),
+      h("li", {}, h("span", { class: "sw nodata" }), "No data in this language"),
+    );
     for (const p of svg.querySelectorAll("path")) {
       const ds = here(p);
       for (const a of ["class", "tabindex", "role", "aria-label"]) p.removeAttribute(a);
@@ -125,16 +136,11 @@ function mapView() {
   langSelect.addEventListener("change", () => { lang = langSelect.value; paint(); });
   paint();
 
-  const legend = h("ul", { class: "legend", "aria-label": "Legend" },
-    [0, 1, 2, 3, 4, 5, 6].map((i) => h("li", {}, h("span", { class: `sw b${i}` }), i < 6 ? `${i * 5}–${i * 5 + 5}%` : "30% or more")),
-    h("li", {}, h("span", { class: "sw unsupported" }), "Not supported"),
-    h("li", {}, h("span", { class: "sw nodata" }), "No data in this language"),
-  );
   return h("section", {},
     data.partial ? h("p", { class: "banner" }, "This round is still running: some models don't have every clip yet, so don't compare them.") : null,
     h("div", { class: "controls" }, h("label", {}, "Language ", langSelect), h("label", {}, "Model ", modelSelect)),
     title,
-    h("p", { class: "sub" }, "Share of words the model gets wrong. A district with clips in two languages is scored in each separately. Map colours are pulled toward the language's average so small districts can't swing the map; the table shows raw numbers."),
+    h("p", { class: "sub" }, "Share of words the model gets wrong. A district with clips in two languages is scored in each separately. Each language has its own colour scale, and map colours are pulled toward the language's average so small districts can't swing the map; the table shows raw numbers."),
     wrap,
     legend,
     h("div", { class: "table-wrap" }, h("table", {},
@@ -162,18 +168,21 @@ function languageSection(d, l, named) {
       ? h("tr", {}, td(label(m)), h("td", { class: "na", colspan: 6 }, "Not supported"))
       : h("tr", {}, td(label(m)), td(pct(r.wer), "num"), td(interval(r), "num"), td(loose(r), "num"), td(pct(r.cer), "num"), td(r.clips, "num"), td(r.speakers, "num"));
   });
+  const examples = d.examples[l] ?? []; // none where no model supports the language
   return h("section", {},
     h("h2", {}, named ? `Results in ${l}` : "Results"),
     h("div", { class: "table-wrap" }, h("table", {},
       h("thead", {}, h("tr", {}, ["Model", "WER", "95% interval", "Lenient WER", "CER", "Clips", "Speakers"].map((c) => h("th", { scope: "col" }, c)))),
       h("tbody", {}, rows))),
-    h("h2", {}, named ? `Example clips in ${l}` : "Example clips"),
-    h("p", { class: "sub" }, "Clips near the district's median error rate. Struck-through words were missed or replaced. Underlined words were inserted, or replaced what the reference has."),
-    (d.examples[l] ?? []).map((e) => h("figure", { class: "example" },
-      e.audio ? h("audio", { controls: "", preload: "none", src: e.audio }) : null,
-      h("p", {}, h("span", { class: "who" }, "Reference transcript"), e.ref),
-      Object.entries(e.align).map(([m, ops]) => h("p", {}, h("span", { class: "who" }, label(m)), ops.map(word))),
-    )),
+    examples.length ? [
+      h("h2", {}, named ? `Example clips in ${l}` : "Example clips"),
+      h("p", { class: "sub" }, "Clips near the district's median error rate. Struck-through words were missed or replaced. Underlined words were inserted, or replaced what the reference has."),
+      examples.map((e) => h("figure", { class: "example" },
+        e.audio ? h("audio", { controls: "", preload: "none", src: e.audio }) : null,
+        h("p", {}, h("span", { class: "who" }, "Reference transcript"), e.ref),
+        Object.entries(e.align).map(([m, ops]) => h("p", {}, h("span", { class: "who" }, label(m)), ops.map(word))),
+      )),
+    ] : null,
   );
 }
 
